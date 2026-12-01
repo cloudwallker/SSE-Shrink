@@ -191,3 +191,5 @@ python -m build
 
 源码归档包含示例判定函数、基准脚本与结果，以及工作流程示意图。分享真实故障样本前，
 请检查流内容是否含有敏感信息。本项目使用 [MIT License](LICENSE)。
+
+使用 `sse-shrink inspect capture.sse --json` 可以在提供判定函数之前查看总字节数、前导字节数、帧数及末尾是否截断。
