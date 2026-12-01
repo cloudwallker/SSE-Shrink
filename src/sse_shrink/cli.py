@@ -74,6 +74,12 @@ def _build_parser() -> argparse.ArgumentParser:
     minimize_parser.add_argument("--max-events", type=_positive_integer, default=10_000)
     _add_output_options(minimize_parser)
 
+    inspect_parser = commands.add_parser("inspect", help="inspect capture boundaries without running a predicate")
+    inspect_parser.add_argument("input", type=Path)
+    inspect_parser.add_argument("--max-bytes", type=_positive_integer, default=10 * 1024 * 1024)
+    inspect_parser.add_argument("--max-events", type=_positive_integer, default=10_000)
+    inspect_parser.add_argument("--json", action="store_true")
+
     demo_parser = commands.add_parser("demo", help="run the deliberately faulty offline demo")
     _add_output_options(demo_parser)
     return parser
@@ -197,6 +203,20 @@ def main(argv: Sequence[str] | None = None) -> int:
     json_output = "--json" in arguments
     try:
         args = _build_parser().parse_args(arguments)
+        if args.command == "inspect":
+            data = _read_bounded(args.input, args.max_bytes)
+            stream = frame_stream(data, max_bytes=args.max_bytes, max_events=args.max_events)
+            summary = {
+                "bytes": len(data), "preamble_bytes": len(stream.prefix),
+                "frames": len(stream.frames),
+                "incomplete_tail": bool(stream.frames and not stream.frames[-1].complete),
+            }
+            if args.json:
+                print(json.dumps(summary))
+            else:
+                for field, value in summary.items():
+                    print(f"{field}: {value}")
+            return 0
         if args.command == "minimize":
             report, exit_code = _run_minimize(args)
         else:

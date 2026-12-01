@@ -206,3 +206,5 @@ python -m build
 The source archive includes the example predicate, benchmark script and results,
 and the workflow illustration. Inspect any real-world failure sample for sensitive
 stream content before sharing it. SSE Shrink is licensed under the [MIT License](LICENSE).
+
+Use `sse-shrink inspect capture.sse --json` to count bytes, preamble and frames and detect an incomplete tail before supplying a predicate. The command emits aggregate framing metadata only.
