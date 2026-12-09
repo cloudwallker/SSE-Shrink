@@ -83,6 +83,8 @@ reduction in file size. Its exported target-preservation test also passed locall
 not throughput, performance, or expected results for other predicates. Neither
 command prints the stream body.
 
+`report.json` includes `original_sha256` and `reduced_sha256`. Compare the latter with the SHA-256 of `minimal.sse` after moving a bundle. The hashes cover the exact bytes, including line endings.
+
 ## Minimize your own failure
 
 Write a predicate that accepts candidate bytes and returns the built-in `bool` value

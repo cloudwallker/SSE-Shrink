@@ -114,6 +114,7 @@ def _emit_report(report: dict[str, object], *, json_output: bool) -> None:
     print(f"{report['original_events']} -> {report['reduced_events']} events")
     print(f"{original_bytes} -> {reduced_bytes} bytes ({percentage:.1f}% smaller)")
     print(f"{report['calls']} predicate calls; {report['cache_hits']} cache hits")
+    print(f"reduced SHA-256: {report['reduced_sha256']}")
     print(f"incomplete tail: {incomplete_tail}")
     print(f"baseline verified: {baseline}; 1-minimal: {minimality}")
     if report["baseline_verified"]:
