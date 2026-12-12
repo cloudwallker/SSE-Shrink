@@ -197,3 +197,5 @@ python -m build
 ## 缩减前检查录制文件
 
 运行 `sse-shrink inspect capture.sse --json` 可定位最大事件和未结束尾帧的起始行。检查沿用缩减命令的字节和事件上限，不输出事件内容、不运行判定函数，也不写复现包。
+
+使用 `sse-shrink inspect capture.sse --largest 5 --json` 可定位最大的五帧。`largest_events` 包括从零开始的帧索引和字节偏移、帧长度、从一开始的起始行及完整性标记。同样大小的帧按输入顺序排列。

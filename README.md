@@ -212,3 +212,5 @@ stream content before sharing it. SSE Shrink is licensed under the [MIT License]
 ## Check a capture before shrinking
 
 Run `sse-shrink inspect capture.sse --json` to find the largest event and the start of an unfinished tail by line number. This reads the capture with the same byte and event limits as minimization. It prints no payloads, runs no predicate and creates no bundle.
+
+Use `sse-shrink inspect capture.sse --largest 5 --json` to locate the five largest frames. `largest_events` includes zero-based frame indexes and byte offsets, byte lengths, one-based start lines and completion flags. Ties keep input order.

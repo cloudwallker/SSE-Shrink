@@ -23,17 +23,42 @@ class InspectTests(unittest.TestCase):
 
     def test_mixed_endings_and_incomplete_tail(self):
         data = b"\xef\xbb\xbf\r\ndata: payload\r\n\r\ndata: x"
-        self.assertEqual(self.inspect(data), {
-            "bytes": len(data), "prefix_bytes": 5, "events": 2,
-            "largest_event_bytes": 17, "largest_event_line": 2, "incomplete_tail_line": 4,
-        })
+        self.assertEqual(
+            self.inspect(data),
+            {
+                "bytes": len(data),
+                "prefix_bytes": 5,
+                "events": 2,
+                "largest_event_bytes": 17,
+                "largest_event_line": 2,
+                "incomplete_tail_line": 4,
+            },
+        )
 
     def test_empty_and_complete_streams(self):
         self.assertIsNone(self.inspect(b"\n")["largest_event_line"])
         self.assertIsNone(self.inspect(b"data: x\n\n")["incomplete_tail_line"])
 
+    def test_largest_events_have_exact_offsets_and_stable_tie_order(self):
+        prefix = b"\xef\xbb\xbf\n"
+        frames = [b"a\n\n", b"data: payload\r\n\r\n", b"b\n\n", b"data: tail"]
+        data = prefix + b"".join(frames)
+        locations = self.inspect(data, "--largest", "9")["largest_events"]
+        self.assertEqual([row["index"] for row in locations], [1, 3, 0, 2])
+        self.assertEqual([row["line"] for row in locations], [4, 8, 2, 6])
+        self.assertFalse(locations[1]["complete"])
+        for row in locations:
+            start = row["offset"]
+            self.assertEqual(data[start : start + row["bytes"]], frames[row["index"]])
+        self.assertEqual(self.inspect(data, "--largest", "2")["largest_events"], locations[:2])
+        self.assertEqual(self.inspect(b"\n", "--largest", "1")["largest_events"], [])
+        self.assertEqual(self.inspect(data, "--largest", "0", code=2)["category"], "input")
+
     def test_limits(self):
-        for flag, value in (("--max-events", "1"), ("--max-bytes", "2"),
-                            ("--max-bytes", str(sys.maxsize + 1))):
+        for flag, value in (
+            ("--max-events", "1"),
+            ("--max-bytes", "2"),
+            ("--max-bytes", str(sys.maxsize + 1)),
+        ):
             result = self.inspect(b"a\n\nb", flag, value, code=2)
             self.assertEqual(result["category"], "input")

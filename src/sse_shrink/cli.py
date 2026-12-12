@@ -69,6 +69,9 @@ def _build_parser() -> argparse.ArgumentParser:
     inspect_parser.add_argument("--max-bytes", type=_positive_integer, default=10 * 1024 * 1024)
     inspect_parser.add_argument("--max-events", type=_positive_integer, default=10_000)
     inspect_parser.add_argument("--json", action="store_true")
+    inspect_parser.add_argument(
+        "--largest", type=_positive_integer, metavar="N", help="locate N largest event frames"
+    )
 
     minimize_parser = commands.add_parser("minimize", help="shrink a local SSE file")
     minimize_parser.add_argument("input", type=Path, metavar="INPUT")
@@ -105,7 +108,7 @@ def _inspect(args: argparse.Namespace) -> None:
     stream = frame_stream(data, max_bytes=args.max_bytes, max_events=args.max_events)
     largest = max(stream.frames, key=lambda frame: len(frame.raw), default=None)
     tail = stream.frames[-1] if stream.frames and not stream.frames[-1].complete else None
-    info = {
+    info: dict[str, object] = {
         "bytes": len(data),
         "prefix_bytes": len(stream.prefix),
         "events": len(stream.frames),
@@ -113,6 +116,23 @@ def _inspect(args: argparse.Namespace) -> None:
         "largest_event_line": largest.start_line if largest else None,
         "incomplete_tail_line": tail.start_line if tail else None,
     }
+    if args.largest is not None:
+        offset = len(stream.prefix)
+        locations = []
+        for index, frame in enumerate(stream.frames):
+            size = len(frame.raw)
+            locations.append(
+                {
+                    "index": index,
+                    "offset": offset,
+                    "bytes": size,
+                    "line": frame.start_line,
+                    "complete": frame.complete,
+                }
+            )
+            offset += size
+        locations.sort(key=lambda location: location["bytes"], reverse=True)
+        info["largest_events"] = locations[: args.largest]
     if args.json:
         print(json.dumps(info))
     else:
