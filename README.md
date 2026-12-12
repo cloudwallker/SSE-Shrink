@@ -214,3 +214,7 @@ stream content before sharing it. SSE Shrink is licensed under the [MIT License]
 Run `sse-shrink inspect capture.sse --json` to see byte and frame counts, the largest event and the start of an unfinished tail. The report uses `prefix_bytes` for the preamble, `events` for the frame count and `incomplete_tail_line` for the first line of a truncated frame. This reads the capture with the same byte and event limits as minimization. It prints no payloads, runs no predicate and creates no bundle.
 
 Use `sse-shrink inspect capture.sse --largest 5 --json` to locate the five largest frames. `largest_events` includes zero-based frame indexes and byte offsets, byte lengths, one-based start lines and completion flags. Ties keep input order.
+
+## Count oversized frames
+
+`sse-shrink inspect capture.sse --over-bytes 4096 --largest 5 --json` counts all frames strictly larger than 4,096 bytes, including an unfinished tail. Frame bytes include delimiters. Ranking still considers every frame. The threshold is informational and does not change the exit code.

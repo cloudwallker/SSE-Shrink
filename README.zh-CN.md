@@ -199,3 +199,7 @@ python -m build
 运行 `sse-shrink inspect capture.sse --json` 可查看总字节数、最大事件以及未结束的尾帧。前导字节数见 `prefix_bytes`，帧数见 `events`，截断尾帧的起始行见 `incomplete_tail_line`。检查沿用缩减命令的字节和事件上限，不输出事件内容、不运行判定函数，也不写复现包。
 
 使用 `sse-shrink inspect capture.sse --largest 5 --json` 可定位最大的五帧。`largest_events` 包括从零开始的帧索引和字节偏移、帧长度、从一开始的起始行及完整性标记。同样大小的帧按输入顺序排列。
+
+## 统计超限帧
+
+`sse-shrink inspect capture.sse --over-bytes 4096 --largest 5 --json` 统计严格大于 4,096 字节的帧，包含未完成的尾帧。字节数包含分隔符。最大帧排行仍覆盖全部帧。该阈值用于统计，不改变退出码。

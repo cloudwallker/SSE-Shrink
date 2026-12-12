@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import heapq
 import json
 import math
 import sys
@@ -70,6 +71,9 @@ def _build_parser() -> argparse.ArgumentParser:
     inspect_parser.add_argument("--max-events", type=_positive_integer, default=10_000)
     inspect_parser.add_argument("--json", action="store_true")
     inspect_parser.add_argument(
+        "--over-bytes", type=_positive_integer, metavar="N", help="count frames larger than N bytes"
+    )
+    inspect_parser.add_argument(
         "--largest", type=_positive_integer, metavar="N", help="locate N largest event frames"
     )
 
@@ -116,23 +120,29 @@ def _inspect(args: argparse.Namespace) -> None:
         "largest_event_line": largest.start_line if largest else None,
         "incomplete_tail_line": tail.start_line if tail else None,
     }
+    if args.over_bytes is not None:
+        info["over_bytes"] = args.over_bytes
+        info["oversized_events"] = sum(len(frame.raw) > args.over_bytes for frame in stream.frames)
     if args.largest is not None:
-        offset = len(stream.prefix)
-        locations = []
-        for index, frame in enumerate(stream.frames):
-            size = len(frame.raw)
-            locations.append(
-                {
-                    "index": index,
-                    "offset": offset,
-                    "bytes": size,
-                    "line": frame.start_line,
-                    "complete": frame.complete,
-                }
-            )
-            offset += size
-        locations.sort(key=lambda location: location["bytes"], reverse=True)
-        info["largest_events"] = locations[: args.largest]
+        # Rank only positions. Build location records for selected events after
+        # ordering, preserving the first event on equal sizes.
+        def positions():
+            offset = len(stream.prefix)
+            for index, frame in enumerate(stream.frames):
+                yield len(frame.raw), index, offset
+                offset += len(frame.raw)
+
+        selected = heapq.nlargest(args.largest, positions(), key=lambda row: row[0])
+        info["largest_events"] = [
+            {
+                "index": index,
+                "offset": offset,
+                "bytes": size,
+                "line": stream.frames[index].start_line,
+                "complete": stream.frames[index].complete,
+            }
+            for size, index, offset in selected
+        ]
     if args.json:
         print(json.dumps(info))
     else:

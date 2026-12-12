@@ -54,6 +54,15 @@ class InspectTests(unittest.TestCase):
         self.assertEqual(self.inspect(b"\n", "--largest", "1")["largest_events"], [])
         self.assertEqual(self.inspect(data, "--largest", "0", code=2)["category"], "input")
 
+    def test_byte_threshold_counts_tail_and_keeps_largest_independent(self):
+        data = b"abc\n\nlong\n\ntail incomplete"
+        result = self.inspect(data, "--over-bytes", "5", "--largest", "1")
+        self.assertEqual(result["oversized_events"], 2)
+        self.assertEqual(result["over_bytes"], 5)
+        self.assertEqual(result["largest_events"][0]["index"], 2)
+        self.assertFalse(result["largest_events"][0]["complete"])
+        self.assertEqual(self.inspect(data, "--over-bytes", "0", code=2)["category"], "input")
+
     def test_limits(self):
         for flag, value in (
             ("--max-events", "1"),
