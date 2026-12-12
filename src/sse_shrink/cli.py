@@ -64,6 +64,12 @@ def _build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--version", action="version", version=f"sse-shrink {__version__}")
     commands = parser.add_subparsers(dest="command", required=True)
 
+    inspect_parser = commands.add_parser("inspect", help="check framing without a predicate")
+    inspect_parser.add_argument("input", type=Path, metavar="INPUT")
+    inspect_parser.add_argument("--max-bytes", type=_positive_integer, default=10 * 1024 * 1024)
+    inspect_parser.add_argument("--max-events", type=_positive_integer, default=10_000)
+    inspect_parser.add_argument("--json", action="store_true")
+
     minimize_parser = commands.add_parser("minimize", help="shrink a local SSE file")
     minimize_parser.add_argument("input", type=Path, metavar="INPUT")
     minimize_parser.add_argument("--predicate", required=True, metavar="FILE.py:FUNCTION")
@@ -84,12 +90,34 @@ def _read_bounded(path: Path, limit: int) -> bytes:
         raise InputError("input file is unavailable")
     try:
         with path.open("rb") as source:
+            if limit >= sys.maxsize:
+                raise InputError("max_bytes exceeds the supported read size")
             data = source.read(limit + 1)
     except OSError:
         raise InputError("input file could not be read") from None
     if len(data) > limit:
         raise InputError(f"input size exceeds max_bytes ({limit})")
     return data
+
+
+def _inspect(args: argparse.Namespace) -> None:
+    data = _read_bounded(args.input.expanduser(), args.max_bytes)
+    stream = frame_stream(data, max_bytes=args.max_bytes, max_events=args.max_events)
+    largest = max(stream.frames, key=lambda frame: len(frame.raw), default=None)
+    tail = stream.frames[-1] if stream.frames and not stream.frames[-1].complete else None
+    info = {
+        "bytes": len(data),
+        "prefix_bytes": len(stream.prefix),
+        "events": len(stream.frames),
+        "largest_event_bytes": len(largest.raw) if largest else 0,
+        "largest_event_line": largest.start_line if largest else None,
+        "incomplete_tail_line": tail.start_line if tail else None,
+    }
+    if args.json:
+        print(json.dumps(info))
+    else:
+        for key, value in info.items():
+            print(f"{key}: {value if value is not None else '-'}")
 
 
 def _predicate_path(spec: str) -> Path:
@@ -198,6 +226,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     json_output = "--json" in arguments
     try:
         args = _build_parser().parse_args(arguments)
+        if args.command == "inspect":
+            _inspect(args)
+            return 0
         if args.command == "minimize":
             report, exit_code = _run_minimize(args)
         else:

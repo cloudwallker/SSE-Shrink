@@ -208,3 +208,7 @@ python -m build
 The source archive includes the example predicate, benchmark script and results,
 and the workflow illustration. Inspect any real-world failure sample for sensitive
 stream content before sharing it. SSE Shrink is licensed under the [MIT License](LICENSE).
+
+## Check a capture before shrinking
+
+Run `sse-shrink inspect capture.sse --json` to find the largest event and the start of an unfinished tail by line number. This reads the capture with the same byte and event limits as minimization. It prints no payloads, runs no predicate and creates no bundle.
