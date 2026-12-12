@@ -64,6 +64,15 @@ def _build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--version", action="version", version=f"sse-shrink {__version__}")
     commands = parser.add_subparsers(dest="command", required=True)
 
+    inspect_parser = commands.add_parser("inspect", help="check framing without a predicate")
+    inspect_parser.add_argument("input", type=Path, metavar="INPUT")
+    inspect_parser.add_argument("--max-bytes", type=_positive_integer, default=10 * 1024 * 1024)
+    inspect_parser.add_argument("--max-events", type=_positive_integer, default=10_000)
+    inspect_parser.add_argument("--json", action="store_true")
+    inspect_parser.add_argument(
+        "--largest", type=_positive_integer, metavar="N", help="locate N largest event frames"
+    )
+
     minimize_parser = commands.add_parser("minimize", help="shrink a local SSE file")
     minimize_parser.add_argument("input", type=Path, metavar="INPUT")
     minimize_parser.add_argument("--predicate", required=True, metavar="FILE.py:FUNCTION")
@@ -73,12 +82,6 @@ def _build_parser() -> argparse.ArgumentParser:
     minimize_parser.add_argument("--max-bytes", type=_positive_integer, default=10 * 1024 * 1024)
     minimize_parser.add_argument("--max-events", type=_positive_integer, default=10_000)
     _add_output_options(minimize_parser)
-
-    inspect_parser = commands.add_parser("inspect", help="inspect capture boundaries without running a predicate")
-    inspect_parser.add_argument("input", type=Path)
-    inspect_parser.add_argument("--max-bytes", type=_positive_integer, default=10 * 1024 * 1024)
-    inspect_parser.add_argument("--max-events", type=_positive_integer, default=10_000)
-    inspect_parser.add_argument("--json", action="store_true")
 
     demo_parser = commands.add_parser("demo", help="run the deliberately faulty offline demo")
     _add_output_options(demo_parser)
@@ -90,12 +93,51 @@ def _read_bounded(path: Path, limit: int) -> bytes:
         raise InputError("input file is unavailable")
     try:
         with path.open("rb") as source:
+            if limit >= sys.maxsize:
+                raise InputError("max_bytes exceeds the supported read size")
             data = source.read(limit + 1)
     except OSError:
         raise InputError("input file could not be read") from None
     if len(data) > limit:
         raise InputError(f"input size exceeds max_bytes ({limit})")
     return data
+
+
+def _inspect(args: argparse.Namespace) -> None:
+    data = _read_bounded(args.input.expanduser(), args.max_bytes)
+    stream = frame_stream(data, max_bytes=args.max_bytes, max_events=args.max_events)
+    largest = max(stream.frames, key=lambda frame: len(frame.raw), default=None)
+    tail = stream.frames[-1] if stream.frames and not stream.frames[-1].complete else None
+    info: dict[str, object] = {
+        "bytes": len(data),
+        "prefix_bytes": len(stream.prefix),
+        "events": len(stream.frames),
+        "largest_event_bytes": len(largest.raw) if largest else 0,
+        "largest_event_line": largest.start_line if largest else None,
+        "incomplete_tail_line": tail.start_line if tail else None,
+    }
+    if args.largest is not None:
+        offset = len(stream.prefix)
+        locations = []
+        for index, frame in enumerate(stream.frames):
+            size = len(frame.raw)
+            locations.append(
+                {
+                    "index": index,
+                    "offset": offset,
+                    "bytes": size,
+                    "line": frame.start_line,
+                    "complete": frame.complete,
+                }
+            )
+            offset += size
+        locations.sort(key=lambda location: location["bytes"], reverse=True)
+        info["largest_events"] = locations[: args.largest]
+    if args.json:
+        print(json.dumps(info))
+    else:
+        for key, value in info.items():
+            print(f"{key}: {value if value is not None else '-'}")
 
 
 def _predicate_path(spec: str) -> Path:
@@ -120,6 +162,7 @@ def _emit_report(report: dict[str, object], *, json_output: bool) -> None:
     print(f"{report['original_events']} -> {report['reduced_events']} events")
     print(f"{original_bytes} -> {reduced_bytes} bytes ({percentage:.1f}% smaller)")
     print(f"{report['calls']} predicate calls; {report['cache_hits']} cache hits")
+    print(f"reduced SHA-256: {report['reduced_sha256']}")
     print(f"incomplete tail: {incomplete_tail}")
     print(f"baseline verified: {baseline}; 1-minimal: {minimality}")
     if report["baseline_verified"]:
@@ -204,18 +247,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     try:
         args = _build_parser().parse_args(arguments)
         if args.command == "inspect":
-            data = _read_bounded(args.input, args.max_bytes)
-            stream = frame_stream(data, max_bytes=args.max_bytes, max_events=args.max_events)
-            summary = {
-                "bytes": len(data), "preamble_bytes": len(stream.prefix),
-                "frames": len(stream.frames),
-                "incomplete_tail": bool(stream.frames and not stream.frames[-1].complete),
-            }
-            if args.json:
-                print(json.dumps(summary))
-            else:
-                for field, value in summary.items():
-                    print(f"{field}: {value}")
+            _inspect(args)
             return 0
         if args.command == "minimize":
             report, exit_code = _run_minimize(args)

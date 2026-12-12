@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 from collections.abc import Iterable, Mapping
@@ -72,6 +73,8 @@ def build_report(
         "schema_version": 1,
         "status": result.status,
         "original_bytes": len(original_data),
+        "original_sha256": hashlib.sha256(original_data).hexdigest(),
+        "reduced_sha256": hashlib.sha256(result.data).hexdigest(),
         "reduced_bytes": len(result.data),
         "original_events": len(stream.frames),
         "reduced_events": len(result.kept_indices),

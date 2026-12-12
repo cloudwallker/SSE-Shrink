@@ -82,6 +82,8 @@ python -m pytest demo-output/test_repro.py -q
 0.36s`）。这些数字只描述仓库内置样本，不代表吞吐性能，也不表示其他判定函数
 会得到相同比例。两个命令都不会打印事件流正文。
 
+`report.json` 记录原始流及精简流的 SHA-256。移动报告包后，可计算 `minimal.sse` 的哈希并与 `reduced_sha256` 比对，换行符也计入哈希。
+
 ## 缩减自己的故障
 
 编写一个接收候选字节的判定函数。只有在**同一个目标故障**出现时才返回内置
@@ -192,4 +194,8 @@ python -m build
 源码归档包含示例判定函数、基准脚本与结果，以及工作流程示意图。分享真实故障样本前，
 请检查流内容是否含有敏感信息。本项目使用 [MIT License](LICENSE)。
 
-使用 `sse-shrink inspect capture.sse --json` 可以在提供判定函数之前查看总字节数、前导字节数、帧数及末尾是否截断。
+## 缩减前检查录制文件
+
+运行 `sse-shrink inspect capture.sse --json` 可查看总字节数、最大事件以及未结束的尾帧。前导字节数见 `prefix_bytes`，帧数见 `events`，截断尾帧的起始行见 `incomplete_tail_line`。检查沿用缩减命令的字节和事件上限，不输出事件内容、不运行判定函数，也不写复现包。
+
+使用 `sse-shrink inspect capture.sse --largest 5 --json` 可定位最大的五帧。`largest_events` 包括从零开始的帧索引和字节偏移、帧长度、从一开始的起始行及完整性标记。同样大小的帧按输入顺序排列。

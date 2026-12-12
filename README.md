@@ -83,6 +83,8 @@ reduction in file size. Its exported target-preservation test also passed locall
 not throughput, performance, or expected results for other predicates. Neither
 command prints the stream body.
 
+`report.json` includes `original_sha256` and `reduced_sha256`. Compare the latter with the SHA-256 of `minimal.sse` after moving a bundle. The hashes cover the exact bytes, including line endings.
+
 ## Minimize your own failure
 
 Write a predicate that accepts candidate bytes and returns the built-in `bool` value
@@ -207,4 +209,8 @@ The source archive includes the example predicate, benchmark script and results,
 and the workflow illustration. Inspect any real-world failure sample for sensitive
 stream content before sharing it. SSE Shrink is licensed under the [MIT License](LICENSE).
 
-Use `sse-shrink inspect capture.sse --json` to count bytes, preamble and frames and detect an incomplete tail before supplying a predicate. The command emits aggregate framing metadata only.
+## Check a capture before shrinking
+
+Run `sse-shrink inspect capture.sse --json` to see byte and frame counts, the largest event and the start of an unfinished tail. The report uses `prefix_bytes` for the preamble, `events` for the frame count and `incomplete_tail_line` for the first line of a truncated frame. This reads the capture with the same byte and event limits as minimization. It prints no payloads, runs no predicate and creates no bundle.
+
+Use `sse-shrink inspect capture.sse --largest 5 --json` to locate the five largest frames. `largest_events` includes zero-based frame indexes and byte offsets, byte lengths, one-based start lines and completion flags. Ties keep input order.
