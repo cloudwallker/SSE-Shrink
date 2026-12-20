@@ -35,6 +35,14 @@ class InspectTests(unittest.TestCase):
             },
         )
 
+    def test_nearest_rank_frame_sizes_exclude_prefix_and_include_tail(self):
+        data = b"\xef\xbb\xbf\n" + b"a\n\n" * 18 + b"data: payload\n\n" + b"tail"
+        stats = self.inspect(data, "--distribution", "--over-bytes", "3")
+        self.assertEqual(stats["event_size_bytes"], {"p50": 3, "p90": 3, "p95": 4, "p99": 15})
+        self.assertEqual(stats["oversized_events"], 2)
+        empty = self.inspect(b"\n", "--distribution")
+        self.assertTrue(all(value is None for value in empty["event_size_bytes"].values()))
+
     def test_empty_and_complete_streams(self):
         self.assertIsNone(self.inspect(b"\n")["largest_event_line"])
         self.assertIsNone(self.inspect(b"data: x\n\n")["incomplete_tail_line"])

@@ -69,6 +69,9 @@ def _build_parser() -> argparse.ArgumentParser:
     inspect_parser.add_argument("input", type=Path, metavar="INPUT")
     inspect_parser.add_argument("--max-bytes", type=_positive_integer, default=10 * 1024 * 1024)
     inspect_parser.add_argument("--max-events", type=_positive_integer, default=10_000)
+    inspect_parser.add_argument(
+        "--distribution", action="store_true", help="show event size percentiles in bytes"
+    )
     inspect_parser.add_argument("--json", action="store_true")
     inspect_parser.add_argument(
         "--over-bytes", type=_positive_integer, metavar="N", help="count frames larger than N bytes"
@@ -120,6 +123,13 @@ def _inspect(args: argparse.Namespace) -> None:
         "largest_event_line": largest.start_line if largest else None,
         "incomplete_tail_line": tail.start_line if tail else None,
     }
+    if args.distribution:
+        sizes = sorted(len(frame.raw) for frame in stream.frames)
+        # Nearest-rank percentiles include incomplete tails but exclude the prefix.
+        info["event_size_bytes"] = {
+            f"p{percentile}": sizes[(len(sizes) * percentile - 1) // 100] if sizes else None
+            for percentile in (50, 90, 95, 99)
+        }
     if args.over_bytes is not None:
         info["over_bytes"] = args.over_bytes
         info["oversized_events"] = sum(len(frame.raw) > args.over_bytes for frame in stream.frames)

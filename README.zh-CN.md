@@ -203,3 +203,7 @@ python -m build
 ## 统计超限帧
 
 `sse-shrink inspect capture.sse --over-bytes 4096 --largest 5 --json` 统计严格大于 4,096 字节的帧，包含未完成的尾帧。字节数包含分隔符。最大帧排行仍覆盖全部帧。该阈值用于统计，不改变退出码。
+
+## 检查帧大小分布
+
+运行 `sse-shrink inspect capture.sse --distribution --json`，查看事件帧大小的中位数和 P90、P95、P99（字节）。按最近秩计算，包含未结束的尾帧，排除前缀字节。空流返回空值，输出不含载荷正文。

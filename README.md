@@ -218,3 +218,7 @@ Use `sse-shrink inspect capture.sse --largest 5 --json` to locate the five large
 ## Count oversized frames
 
 `sse-shrink inspect capture.sse --over-bytes 4096 --largest 5 --json` counts all frames strictly larger than 4,096 bytes, including an unfinished tail. Frame bytes include delimiters. Ranking still considers every frame. The threshold is informational and does not change the exit code.
+
+## Inspect the frame size distribution
+
+Run `sse-shrink inspect capture.sse --distribution --json` to compare median, p90, p95 and p99 frame sizes in bytes. Nearest-rank percentiles include the incomplete final frame and exclude prefix bytes. Empty captures return nulls. No payload fields are printed.
